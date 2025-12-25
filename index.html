@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interactive Expense Tracker</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
+body{
+    min-height:100vh;
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+.app{
+    width:95%;
+    max-width:900px;
+    background:#fff;
+    border-radius:20px;
+    padding:25px;
+    box-shadow:0 20px 50px rgba(0,0,0,.2);
+}
+header{display:flex;justify-content:space-between;align-items:center}
+.balance{
+    background:linear-gradient(135deg,#43cea2,#185a9d);
+    color:#fff;padding:15px 25px;border-radius:15px;text-align:center
+}
+.form{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:15px;margin:20px 0
+}
+.form input,.form select,.form button{
+    padding:12px;border-radius:10px;border:1px solid #ccc
+}
+.form button{background:#667eea;color:#fff;border:none;cursor:pointer}
+.summary{display:flex;gap:15px;margin-bottom:20px}
+.card{flex:1;padding:15px;border-radius:15px;color:#fff;text-align:center}
+.income{background:linear-gradient(135deg,#56ab2f,#a8e063)}
+.expense{background:linear-gradient(135deg,#ff416c,#ff4b2b)}
+.list{margin-top:10px}
+.item{
+    display:flex;justify-content:space-between;
+    padding:12px;border-radius:12px;
+    background:#f5f5f5;margin-bottom:8px
+}
+.item.income{border-left:5px solid #2ecc71}
+.item.expense{border-left:5px solid #e74c3c}
+.modal{
+    display:none;position:fixed;inset:0;
+    background:rgba(0,0,0,.4);
+    justify-content:center;align-items:center
+}
+.calendar-box{
+    background:#fff;padding:20px;border-radius:15px;width:300px;text-align:center
+}
+#calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}
+#calendar div{padding:8px;border-radius:8px;cursor:pointer}
+.hasData{background:#dcd6ff}
+.selected{background:#667eea;color:#fff}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+<header>
+<h2>💰 Expense Tracker</h2>
+<div class="balance">
+<h3>Balance</h3>
+<p id="balance">₹0</p>
+</div>
+</header>
+
+<div class="form">
+<input id="text" placeholder="Description">
+<input id="amount" type="number" placeholder="Amount">
+<input id="date" placeholder="Select Date 📅" readonly>
+<select id="type">
+<option value="income">Income</option>
+<option value="expense">Expense</option>
+</select>
+<button onclick="addTransaction()">Add</button>
+</div>
+
+<div class="summary">
+<div class="card income">Income<br><span id="income">₹0</span></div>
+<div class="card expense">Expense<br><span id="expense">₹0</span></div>
+</div>
+
+<button onclick="showOverview()">Overview</button>
+<div class="list" id="list" style="display:none"></div>
+</div>
+
+<!-- Calendar -->
+<div id="calendarModal" class="modal">
+<div class="calendar-box">
+<h3 id="monthYear"></h3>
+<div id="calendar"></div>
+<button onclick="closeCalendar()">Close</button>
+</div>
+</div>
+
+<script>
+let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+let selectedDate = null;
+let current = new Date();
+
+const list = document.getElementById('list');
+
+function updateTotals(){
+ let inc=0,exp=0;
+ transactions.forEach(t=>t.type==='income'?inc+=t.amount:exp+=t.amount);
+ income.innerText='₹'+inc;
+ expense.innerText='₹'+exp;
+ balance.innerText='₹'+(inc-exp);
+}
+
+function addTransaction(){
+ if(!text.value||amount.value<=0){alert('Invalid input');return}
+ const d = selectedDate || new Date().toISOString().split('T')[0];
+ transactions.push({id:Date.now(),text:text.value,amount:+amount.value,type:type.value,date:d});
+ localStorage.setItem('transactions',JSON.stringify(transactions));
+ text.value='';amount.value='';
+ updateTotals();buildCalendar();
+}
+
+function showOverview(){
+ if(!selectedDate){alert('Select a date');return}
+ list.style.display='block';list.innerHTML='';
+ const data = transactions.filter(t=>t.date===selectedDate);
+ if(!data.length){list.innerHTML='<p>No data for this date</p>';return}
+ data.forEach(t=>{
+  const div=document.createElement('div');
+  div.className='item '+t.type;
+  div.innerHTML=`<span>${t.text}</span><span>₹${t.amount}</span>`;
+  list.appendChild(div);
+ });
+}
+
+date.onclick=()=>{calendarModal.style.display='flex';buildCalendar()}
+function closeCalendar(){calendarModal.style.display='none'}
+
+function buildCalendar(){
+ calendar.innerHTML='';
+ const y=current.getFullYear(),m=current.getMonth();
+ monthYear.innerText=current.toLocaleString('default',{month:'long',year:'numeric'});
+ const first=new Date(y,m,1).getDay();
+ const days=new Date(y,m+1,0).getDate();
+ for(let i=0;i<first;i++)calendar.innerHTML+='<div></div>';
+ for(let d=1;d<=days;d++){
+  const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const div=document.createElement('div');
+  div.textContent=d;
+  if(transactions.some(t=>t.date===ds))div.classList.add('hasData');
+  if(ds===selectedDate)div.classList.add('selected');
+  div.onclick=()=>{selectedDate=ds;date.value=ds;list.style.display='none';closeCalendar()};
+  calendar.appendChild(div);
+ }
+}
+
+updateTotals();
+</script>
+</body>
+</html>
